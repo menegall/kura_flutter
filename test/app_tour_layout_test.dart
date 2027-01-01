@@ -47,7 +47,15 @@ void main() {
       ));
       startAppTour(homeContext, onFinished: () {});
       await tester.pumpAndSettle();
-      for (final key in [TourKeys.addPupil, TourKeys.addActivity, TourKeys.statsTab, TourKeys.settingsTab]) {
+      for (final key in [
+        TourKeys.addPupil,
+        TourKeys.addActivity,
+        // Statistiche, PDF e CSV evidenziano la stessa scheda.
+        TourKeys.statsTab,
+        TourKeys.statsTab,
+        TourKeys.statsTab,
+        TourKeys.settingsTab,
+      ]) {
         await tester.tap(find.byType(ElevatedButton).last);
         await tester.pumpAndSettle();
         final painters = tester.widgetList<CustomPaint>(find.byType(CustomPaint))

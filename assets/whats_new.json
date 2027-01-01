@@ -2,6 +2,16 @@
   "_info": "Novità mostrate nel banner di aggiornamento. Aggiungi in cima una release con id più alto a ogni rilascio in produzione: l'app mostra le release con id maggiore della propria.",
   "releases": [
     {
+      "id": 4,
+      "date": "2027-01-01",
+      "items": [
+        "Statistiche, PDF e CSV per un periodo a scelta, con le date «Dal» e «Al»",
+        "Il tutorial spiega come scegliere il periodo ed esportare in PDF e CSV",
+        "L'app non resta più bloccata su «Generazione PDF in corso»",
+        "Il PDF di un singolo giorno riporta sempre la data scelta"
+      ]
+    },
+    {
       "id": 3,
       "date": "2026-11-04",
       "items": [
