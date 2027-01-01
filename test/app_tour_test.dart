@@ -49,22 +49,23 @@ void main() {
     await tester.tap(find.text('Inizia'));
     await tester.pumpAndSettle();
     expect(find.text('Aggiungi i tuoi pupilli'), findsOneWidget);
-    expect(find.text('2 di 7'), findsOneWidget);
+    expect(find.text('2 di 8'), findsOneWidget);
 
-    for (final title in ['Registra le attività', 'Statistiche', 'Esporta in PDF', 'Esporta in CSV']) {
+    // La pagina finta non ha Statistiche: i passi al suo interno si saltano.
+    for (final title in ['Registra le attività', 'Statistiche']) {
       await tester.tap(find.text('Avanti'));
       await tester.pumpAndSettle();
       expect(find.text(title), findsWidgets);
     }
     await tester.tap(find.text('Avanti'));
     await tester.pumpAndSettle();
-    expect(find.text('7 di 7'), findsOneWidget);
+    expect(find.text('8 di 8'), findsOneWidget);
     expect(find.text('Salta'), findsNothing);
 
     await tester.tap(find.text('Fine'));
     await tester.pumpAndSettle();
     expect(finished, 1);
-    expect(find.text('7 di 7'), findsNothing);
+    expect(find.text('8 di 8'), findsNothing);
   });
 
   testWidgets('Salta chiude subito il tour', (tester) async {
@@ -89,12 +90,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Avanti'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Avanti'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Avanti'));
-    await tester.pumpAndSettle();
-    expect(find.text('6 di 7'), findsOneWidget);
-    // Manca la scheda Impostazioni: "Avanti" chiude il tour.
+    expect(find.text('4 di 8'), findsOneWidget);
+    // Mancano la pagina Statistiche e la scheda Impostazioni: "Avanti" chiude.
     await tester.tap(find.text('Avanti'));
     await tester.pumpAndSettle();
     expect(finished, 1);

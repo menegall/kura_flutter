@@ -50,9 +50,6 @@ void main() {
       for (final key in [
         TourKeys.addPupil,
         TourKeys.addActivity,
-        // Statistiche, PDF e CSV evidenziano la stessa scheda.
-        TourKeys.statsTab,
-        TourKeys.statsTab,
         TourKeys.statsTab,
         TourKeys.settingsTab,
       ]) {
