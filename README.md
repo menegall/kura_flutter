@@ -50,7 +50,7 @@ Nel modulo che si aprirà, puoi registrare la prestazione compilando i campi:
 ### 4. Statistiche e Calcolo dei Rimborsi
 Cliccando sull'icona del grafico (in alto a destra nella schermata principale), accedi alle **Statistiche Interattive**:
 - **Seleziona il Pupillo**: Scegli di quale pupillo analizzare i dati.
-- **Filtro Temporale**: Scegli se vedere i dati di un **singolo Giorno**, di un **Mese** specifico o di un intero **Anno**.
+- **Filtro Temporale**: Scegli se vedere i dati di un **singolo Giorno**, di un **Mese** specifico, di un intero **Anno** o di un **Periodo** a scelta, indicando le date *Dal* e *Al* (entrambe incluse).
 - **Ordinamento**: Clicca sul pulsante freccia ($\uparrow$/$\downarrow$) per ordinare le prestazioni dalle più recenti alle più vecchie, o viceversa.
 - **Dettaglio**: Puoi cliccare su una singola prestazione nell'elenco in basso per vederne i dettagli completi o rileggere le note associate.
 ---

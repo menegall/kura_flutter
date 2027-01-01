@@ -97,12 +97,18 @@ serve(async (req) => {
     const curatoreName = user.user_metadata?.name ?? "Curatore";
 
     // Parse request payload
-    const { pupil_id, period_type, year, month, day } = await req.json();
-    if (!pupil_id || !period_type || !year) {
+    const { pupil_id, period_type, year, month, day, date_from, date_to } =
+      await req.json();
+    const isRange = period_type === "Periodo";
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+    const validPeriod = isRange
+      ? isoDate.test(date_from) && isoDate.test(date_to) && date_from <= date_to
+      : ["Giorno", "Mese", "Anno"].includes(period_type) && Boolean(year);
+    if (!pupil_id || !validPeriod) {
       return new Response(
         JSON.stringify({
           error:
-            "Parametri mancanti: pupil_id, period_type, year sono obbligatori",
+            "Parametri mancanti o non validi: servono pupil_id, period_type e year (oppure date_from e date_to per Periodo)",
         }),
         {
           status: 400,
@@ -168,6 +174,12 @@ serve(async (req) => {
         .gte("activity_date", `${year}-01-01`)
         .lte("activity_date", `${year}-12-31`);
       periodLabel = `Anno ${year}`;
+    } else if (isRange) {
+      query = query
+        .gte("activity_date", date_from)
+        .lte("activity_date", date_to);
+      const italianDate = (iso: string) => iso.split("-").reverse().join("/");
+      periodLabel = `dal ${italianDate(date_from)} al ${italianDate(date_to)}`;
     }
 
     const { data: activities, error: activitiesError } = await query.order(

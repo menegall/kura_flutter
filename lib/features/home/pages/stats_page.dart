@@ -13,7 +13,9 @@ import '../../../core/constant.dart';
 import '../../../core/app_navigation.dart';
 import '../../../core/billing.dart';
 import '../../../core/file_saver.dart';
+import '../../../core/stats_period.dart';
 import '../../../core/widgets/activity_badge.dart';
+import '../../../core/widgets/loading_dialog.dart';
 import '../models/pupil_model.dart';
 import '../models/activity_model.dart';
 import '../services/pupils_service.dart';
@@ -38,10 +40,13 @@ class _StatsPageState extends State<StatsPage> {
   List<Activity>? _allActivities; // Tutte le attività del pupillo selezionato
   List<Activity> _filteredActivities = []; // Attività filtrate per periodo
   // Filtri temporali
-  String _selectedPeriod = 'Anno'; // 'Giorno', 'Mese', 'Anno'
+  String _selectedPeriod = 'Anno'; // 'Giorno', 'Mese', 'Anno', 'Periodo'
   DateTime _selectedDay = DateTime.now();
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
+  // Intervallo dal/al (estremi inclusi): di default dal primo del mese a oggi.
+  DateTime _rangeFrom = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _rangeTo = DateTime.now();
   bool _sortAscending =
       false; // false = più recenti prima (discendente), true = più vecchie prima (crescente)
   // Calcoli delle statistiche
@@ -149,26 +154,19 @@ class _StatsPageState extends State<StatsPage> {
     }
   }
 
+  StatsPeriod get _period => switch (_selectedPeriod) {
+    'Giorno' => StatsPeriod.day(_selectedDay),
+    'Mese' => StatsPeriod.month(_selectedYear, _selectedMonth),
+    'Periodo' => StatsPeriod.range(_rangeFrom, _rangeTo),
+    _ => StatsPeriod.year(_selectedYear),
+  };
+
   void _filterAndCalculate() {
     if (_allActivities == null) return;
-    List<Activity> tempFiltered = [];
-    for (var act in _allActivities!) {
-      final date = act.activityDate;
-      bool matches = false;
-      if (_selectedPeriod == 'Giorno') {
-        matches =
-            date.year == _selectedDay.year &&
-            date.month == _selectedDay.month &&
-            date.day == _selectedDay.day;
-      } else if (_selectedPeriod == 'Mese') {
-        matches = date.year == _selectedYear && date.month == _selectedMonth;
-      } else if (_selectedPeriod == 'Anno') {
-        matches = date.year == _selectedYear;
-      }
-      if (matches) {
-        tempFiltered.add(act);
-      }
-    }
+    final period = _period;
+    final tempFiltered = _allActivities!
+        .where((act) => period.contains(act.activityDate))
+        .toList();
     // Totali economici: unica sorgente di verità, allineata alla edge function.
     final billing = computeBilling(
       tempFiltered,
@@ -227,10 +225,10 @@ class _StatsPageState extends State<StatsPage> {
     });
   }
 
-  Future<void> _selectDay(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
+  Future<DateTime?> _pickDate(DateTime initialDate) {
+    return showDatePicker(
       context: context,
-      initialDate: _selectedDay,
+      initialDate: initialDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2101),
       builder: (context, child) {
@@ -246,42 +244,43 @@ class _StatsPageState extends State<StatsPage> {
         );
       },
     );
-    if (picked != null && picked != _selectedDay) {
-      setState(() {
-        _selectedDay = picked;
-        _filterAndCalculate();
-      });
-    }
+  }
+
+  Future<void> _selectDay() async {
+    final picked = await _pickDate(_selectedDay);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedDay = picked;
+      _filterAndCalculate();
+    });
+  }
+
+  // Se la data scelta supera l'altro estremo, lo si porta sulla stessa data:
+  // l'intervallo resta sempre valido.
+  Future<void> _selectRangeFrom() async {
+    final picked = await _pickDate(_rangeFrom);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _rangeFrom = picked;
+      if (_rangeTo.isBefore(picked)) _rangeTo = picked;
+      _filterAndCalculate();
+    });
+  }
+
+  Future<void> _selectRangeTo() async {
+    final picked = await _pickDate(_rangeTo);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _rangeTo = picked;
+      if (_rangeFrom.isAfter(picked)) _rangeFrom = picked;
+      _filterAndCalculate();
+    });
   }
 
   Future<void> _exportPdf() async {
     if (_selectedPupil == null) return;
     setState(() => _isExporting = true);
-    // Traccia se il dialog di caricamento è ancora aperto, così da chiuderlo
-    // una sola volta ed evitare di fare pop() della pagina Statistiche.
-    bool loaderOpen = true;
-    void closeLoader() {
-      if (mounted && loaderOpen) {
-        Navigator.of(context).pop();
-        loaderOpen = false;
-      }
-    }
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return const AlertDialog(
-          content: Row(
-            children: [
-              CircularProgressIndicator(color: AppColors.terraCotta),
-              SizedBox(width: 20),
-              Expanded(child: Text("Generazione PDF in corso...")),
-            ],
-          ),
-        );
-      },
-    );
+    final closeLoader = showLoadingDialog(context, 'Generazione PDF in corso...');
     try {
       final supabaseClient = Supabase.instance.client;
       final session = supabaseClient.auth.currentSession;
@@ -299,10 +298,7 @@ class _StatsPageState extends State<StatsPage> {
         },
         body: jsonEncode({
           'pupil_id': _selectedPupil!.id,
-          'period_type': _selectedPeriod,
-          'year': _selectedYear,
-          'month': _selectedMonth,
-          'day': _selectedDay.day,
+          ..._period.toPdfRequest(),
         }),
       );
       // Chiudi il dialog di caricamento
@@ -327,8 +323,6 @@ class _StatsPageState extends State<StatsPage> {
         await OpenFilex.open(file.path);
       }
     } catch (e) {
-      // Chiude il loader solo se non è già stato chiuso nel path di successo,
-      // altrimenti si farebbe pop() della pagina Statistiche.
       closeLoader();
       debugPrint('Errore export PDF: $e');
       if (mounted) {
@@ -395,7 +389,7 @@ class _StatsPageState extends State<StatsPage> {
                               const SizedBox(height: 20),
                               _buildPeriodSelector(),
                               const SizedBox(height: 16),
-                              _buildFilterControls(context),
+                              _buildFilterControls(),
                               const SizedBox(height: 24),
                               _isLoading
                                   ? const Center(
@@ -434,7 +428,7 @@ class _StatsPageState extends State<StatsPage> {
                         const SizedBox(height: 20),
                         _buildPeriodSelector(),
                         const SizedBox(height: 16),
-                        _buildFilterControls(context),
+                        _buildFilterControls(),
                         const SizedBox(height: 24),
                         _isLoading
                             ? const Center(
@@ -468,14 +462,7 @@ class _StatsPageState extends State<StatsPage> {
     // qualunque sia l'ordinamento scelto a schermo.
     final activities = [..._filteredActivities]
       ..sort((a, b) => a.activityDate.compareTo(b.activityDate));
-    final String period;
-    if (_selectedPeriod == 'Giorno') {
-      period = '${_selectedDay.year}-${_twoDigits(_selectedDay.month)}-${_twoDigits(_selectedDay.day)}';
-    } else if (_selectedPeriod == 'Mese') {
-      period = '$_selectedYear-${_twoDigits(_selectedMonth)}';
-    } else {
-      period = '$_selectedYear';
-    }
+    final period = _period.fileLabel;
     final safeName = pupil.name.trim().replaceAll(RegExp(r'[^A-Za-z0-9À-ÿ]+'), '_');
     try {
       await saveTextFile(
@@ -495,8 +482,6 @@ class _StatsPageState extends State<StatsPage> {
       }
     }
   }
-
-  String _twoDigits(int n) => n.toString().padLeft(2, '0');
 
   // Esportazione del periodo selezionato: PDF (rendiconto) e CSV (dati
   // grezzi da aprire in Excel).
@@ -616,7 +601,7 @@ class _StatsPageState extends State<StatsPage> {
         border: Border.all(color: AppColors.beige),
       ),
       child: Row(
-        children: ['Giorno', 'Mese', 'Anno'].map((period) {
+        children: ['Giorno', 'Mese', 'Anno', 'Periodo'].map((period) {
           final isSelected = _selectedPeriod == period;
           return Expanded(
             child: InkWell(
@@ -650,46 +635,42 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _buildFilterControls(BuildContext context) {
-    if (_selectedPeriod == 'Giorno') {
-      final formattedDay = formatDate(_selectedDay);
-      return InkWell(
-        onTap: () => _selectDay(context),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.blueGrey, width: 1.5),
-            borderRadius: BorderRadius.circular(12),
-            color: Colors.white,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_outlined,
-                    color: AppColors.blueGrey,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    formattedDay,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: AppColors.darkGreen,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const Icon(
-                Icons.edit_calendar_outlined,
-                color: AppColors.blueGrey,
-              ),
-            ],
+  Widget _buildDateField(String label, DateTime date, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.edit_calendar_outlined, color: AppColors.blueGrey),
+        ),
+        // Sui telefoni stretti la data si rimpicciolisce invece di tagliarsi.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            formatDate(date),
+            style: const TextStyle(
+              fontSize: 16,
+              color: AppColors.darkGreen,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFilterControls() {
+    if (_selectedPeriod == 'Giorno') {
+      return _buildDateField('Giorno', _selectedDay, _selectDay);
+    } else if (_selectedPeriod == 'Periodo') {
+      return Row(
+        children: [
+          Expanded(child: _buildDateField('Dal', _rangeFrom, _selectRangeFrom)),
+          const SizedBox(width: 12),
+          Expanded(child: _buildDateField('Al', _rangeTo, _selectRangeTo)),
+        ],
       );
     } else if (_selectedPeriod == 'Mese') {
       return Row(
