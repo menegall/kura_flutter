@@ -8,7 +8,10 @@ class _TourStep {
   final GlobalKey? target;
   final String title;
   final String text;
-  const _TourStep(this.target, this.title, this.text);
+
+  /// Scheda da mostrare durante il passo.
+  final int tab;
+  const _TourStep(this.target, this.title, this.text, {this.tab = AppTab.pupils});
 }
 
 final _steps = [
@@ -33,21 +36,29 @@ final _steps = [
   _TourStep(
     TourKeys.statsTab,
     'Statistiche',
-    'Scegli il pupillo e poi il periodo: un giorno, un mese, un anno o le '
-        'date «Dal» e «Al». Ore e totali in CHF si aggiornano da soli.',
+    'Qui trovi ore e totali in CHF di ogni pupillo, e da qui li esporti. '
+        'Vediamo come, con dati di esempio.',
   ),
   _TourStep(
-    TourKeys.statsTab,
+    TourKeys.statsPeriod,
+    'Scegli il periodo',
+    'Prima di esportare scegli il pupillo e il periodo: un giorno, un mese, '
+        'un anno o le date «Dal» e «Al».',
+    tab: AppTab.stats,
+  ),
+  _TourStep(
+    TourKeys.exportPdf,
     'Esporta in PDF',
-    'In Statistiche scegli prima il periodo, poi premi «Esporta PDF»: '
-        'ottieni il rendiconto di quelle date, pronto da stampare o inviare.',
+    'Con questo pulsante ottieni il rendiconto del periodo scelto, pronto da '
+        'stampare o inviare. Compare quando nel periodo ci sono attività.',
+    tab: AppTab.stats,
   ),
   _TourStep(
-    TourKeys.statsTab,
+    TourKeys.exportCsv,
     'Esporta in CSV',
-    'Il CSV è una tabella con una riga per ogni attività, da aprire in Excel '
-        'o Numbers per fare i tuoi calcoli. Anche qui scegli prima il '
-        'periodo, poi premi «Esporta CSV».',
+    'Il CSV è una tabella con una riga per ogni attività del periodo scelto, '
+        'da aprire in Excel o Numbers per fare i tuoi calcoli.',
+    tab: AppTab.stats,
   ),
   _TourStep(
     TourKeys.settingsTab,
@@ -70,6 +81,7 @@ void startAppTour(BuildContext context, {VoidCallback? onFinished}) {
   entry = OverlayEntry(
     builder: (context) => _TourOverlay(
       onFinish: () {
+        _showTab(AppTab.pupils);
         entry.remove();
         _activeTour = null;
         (onFinished ?? () => AuthService().markTutorialSeen())();
@@ -78,6 +90,15 @@ void startAppTour(BuildContext context, {VoidCallback? onFinished}) {
   );
   _activeTour = entry;
   overlay.insert(entry);
+}
+
+/// Porta l'app sulla scheda del passo; in Statistiche attiva i dati di esempio.
+void _showTab(int tab) {
+  final demo = tab == AppTab.stats;
+  // Un dettaglio rimasto aperto coprirebbe la pagina Statistiche.
+  if (demo && !statsTourDemo.value) resetTabToRoot(AppTab.stats);
+  statsTourDemo.value = demo;
+  currentAppTab.value = tab;
 }
 
 class _TourOverlay extends StatefulWidget {
@@ -95,6 +116,8 @@ class _TourOverlayState extends State<_TourOverlay> {
   // fotogrammi in più: si aggiorna solo quando l'app ridisegna comunque.
   Rect? _rect;
   bool _alive = true;
+  // Cambio di passo in corso: la posizione si ricalcola solo alla fine.
+  bool _moving = false;
 
   bool get _isLast => _index == _steps.length - 1;
 
@@ -115,12 +138,24 @@ class _TourOverlayState extends State<_TourOverlay> {
     // Se l'overlay sparisce senza passare da Fine/Salta (es. logout), il
     // tour deve poter ripartire.
     _activeTour = null;
+    // Non si può avvisare la pagina mentre l'albero viene smontato.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (_activeTour == null) statsTourDemo.value = false;
+    });
     super.dispose();
   }
 
   void _updateRect() {
+    if (_moving) return;
     final rect = _targetRect(_index);
     if (rect != _rect) setState(() => _rect = rect);
+  }
+
+  Future<void> _next() async {
+    if (_moving) return;
+    _moving = true;
+    await _goTo(_index + 1);
+    _moving = false;
   }
 
   Future<void> _goTo(int index) async {
@@ -128,12 +163,18 @@ class _TourOverlayState extends State<_TourOverlay> {
       widget.onFinish();
       return;
     }
+    if (_steps[index].tab != currentAppTab.value) {
+      _showTab(_steps[index].tab);
+      // La scheda va disegnata prima di cercare l'elemento.
+      await SchedulerBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     final targetContext = _steps[index].target?.currentContext;
     // Un elemento non presente (es. layout diverso) si salta.
     if (_steps[index].target != null && targetContext == null) {
       return _goTo(index + 1);
     }
-    if (targetContext != null) {
+    if (targetContext != null && targetContext.mounted) {
       // Porta in vista l'elemento se è fuori schermo (es. fondo della lista).
       await Scrollable.ensureVisible(
         targetContext,
@@ -247,7 +288,7 @@ class _TourOverlayState extends State<_TourOverlay> {
                 ),
               const SizedBox(width: 4),
               ElevatedButton(
-                onPressed: () => _goTo(_index + 1),
+                onPressed: _next,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 ),

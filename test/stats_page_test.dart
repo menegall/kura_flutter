@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kura_flutter/core/app_navigation.dart';
 import 'package:kura_flutter/core/utils.dart';
+import 'package:kura_flutter/features/home/pages/main_shell.dart';
 import 'package:kura_flutter/features/home/pages/stats_page.dart';
+import 'package:kura_flutter/features/home/widgets/app_tour.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 String _b64(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
@@ -147,5 +150,75 @@ void main() {
       expect(find.text('Generazione PDF in corso...'), findsNothing);
       expect(find.byType(StatsPage), findsOneWidget);
     }, () => pdfClient);
+  });
+
+  testWidgets('il tutorial evidenzia periodo e pulsanti nella pagina Statistiche', (tester) async {
+    tester.view.physicalSize = const Size(1400, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(home: MainShell(tabRoots: [Text('home'), StatsPage(), Text('impostazioni')])),
+    );
+    await tester.pumpAndSettle();
+    var finished = 0;
+    startAppTour(tester.element(find.byType(MainShell)), onFinished: () => finished++);
+    await tester.pumpAndSettle();
+
+    Future<void> next(String button) async {
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+    }
+
+    await next('Inizia'); // i passi dei pupilli mancano: si va a Statistiche
+    expect(find.text('4 di 8'), findsOneWidget);
+    expect(currentAppTab.value, AppTab.pupils);
+
+    for (final (title, key) in [
+      ('Scegli il periodo', TourKeys.statsPeriod),
+      ('Esporta in PDF', TourKeys.exportPdf),
+      ('Esporta in CSV', TourKeys.exportCsv),
+    ]) {
+      await next('Avanti');
+      expect(find.text(title), findsOneWidget);
+      expect(currentAppTab.value, AppTab.stats);
+      final hole = (tester
+              .widgetList<CustomPaint>(find.byType(CustomPaint))
+              .map((w) => w.painter)
+              .singleWhere((p) => p.runtimeType.toString() == '_HolePainter') as dynamic)
+          .hole as Rect?;
+      final target = tester.getRect(find.byKey(key));
+      expect(hole!.contains(target.center), isTrue, reason: title);
+      // L'elemento è portato in vista anche se la pagina va fatta scorrere.
+      expect((Offset.zero & const Size(1400, 700)).contains(target.center), isTrue, reason: title);
+    }
+    expect(find.text('Statistiche (esempio)'), findsOneWidget);
+
+    await next('Avanti');
+    expect(find.text('8 di 8'), findsOneWidget);
+    await next('Fine');
+    expect(finished, 1);
+    expect(currentAppTab.value, AppTab.pupils);
+    expect(find.text('Statistiche (esempio)', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('saltando il tutorial da Statistiche si torna ai Pupilli', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(home: MainShell(tabRoots: [Text('home'), StatsPage(), Text('impostazioni')])),
+    );
+    await tester.pumpAndSettle();
+    startAppTour(tester.element(find.byType(MainShell)), onFinished: () {});
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inizia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Avanti'));
+    await tester.pumpAndSettle();
+    expect(statsTourDemo.value, isTrue);
+    await tester.tap(find.text('Salta'));
+    await tester.pumpAndSettle();
+    expect(statsTourDemo.value, isFalse);
+    expect(currentAppTab.value, AppTab.pupils);
   });
 }

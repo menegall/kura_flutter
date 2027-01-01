@@ -24,14 +24,37 @@ import 'activity_detail_page.dart';
 
 /// Scheda Statistiche. Dal dettaglio di un pupillo ci si arriva con
 /// [openStatsForPupil], che chiede di mostrare quel pupillo.
-class StatsPage extends StatefulWidget {
+///
+/// Durante il tutorial ([statsTourDemo]) una copia con dati di esempio copre
+/// la pagina vera, che resta sotto con i suoi dati e filtri intatti.
+class StatsPage extends StatelessWidget {
   const StatsPage({super.key});
   @override
-  State<StatsPage> createState() => _StatsPageState();
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: statsTourDemo,
+      builder: (context, demo, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          const _StatsView(),
+          if (demo) const _StatsView(demo: true),
+        ],
+      ),
+    );
+  }
 }
 
-class _StatsPageState extends State<StatsPage> {
-  final _pupilsService = PupilsService();
+class _StatsView extends StatefulWidget {
+  /// Mostra dati di esempio, senza caricare nulla, e porta le chiavi degli
+  /// elementi evidenziati dal tutorial.
+  final bool demo;
+  const _StatsView({this.demo = false});
+  @override
+  State<_StatsView> createState() => _StatsViewState();
+}
+
+class _StatsViewState extends State<_StatsView> {
+  late final _pupilsService = PupilsService();
   bool _isLoading = false;
   String? _errorMessage;
   bool _isExporting = false;
@@ -67,6 +90,13 @@ class _StatsPageState extends State<StatsPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.demo) {
+      _pupils = [_demoPupil];
+      _selectedPupil = _demoPupil;
+      _allActivities = _demoActivities();
+      _filterAndCalculate();
+      return;
+    }
     appDataRefresh.addListener(_loadPupils);
     requestedStatsPupilId.addListener(_onPupilRequested);
     _loadPupils();
@@ -346,7 +376,7 @@ class _StatsPageState extends State<StatsPage> {
     final isWide = screenWidth > 800;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Statistiche'),
+        title: Text(widget.demo ? 'Statistiche (esempio)' : 'Statistiche'),
         backgroundColor: AppColors.darkGreen,
         foregroundColor: Colors.white,
       ),
@@ -492,6 +522,7 @@ class _StatsPageState extends State<StatsPage> {
     return Row(
       children: [
         Expanded(
+          key: widget.demo ? TourKeys.exportPdf : null,
           child: ElevatedButton.icon(
             onPressed: _isExporting ? null : _exportPdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -500,6 +531,7 @@ class _StatsPageState extends State<StatsPage> {
         ),
         const SizedBox(width: 12),
         Expanded(
+          key: widget.demo ? TourKeys.exportCsv : null,
           child: OutlinedButton.icon(
             onPressed: _exportCsv,
             icon: const Icon(Icons.table_chart_outlined),
@@ -595,6 +627,7 @@ class _StatsPageState extends State<StatsPage> {
 
   Widget _buildPeriodSelector() {
     return Container(
+      key: widget.demo ? TourKeys.statsPeriod : null,
       decoration: BoxDecoration(
         color: AppColors.beige.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(12),
@@ -1276,4 +1309,35 @@ class _StatsPageState extends State<StatsPage> {
       ),
     );
   }
+}
+
+final _demoPupil = Pupil(
+  id: 'demo',
+  userId: 'demo',
+  name: 'Mario Rossi',
+  maxHours: 60,
+  workedHours: 0,
+  tarif: 50,
+  kmTarif: 0.7,
+);
+
+List<Activity> _demoActivities() {
+  final today = DateTime.now();
+  Activity activity(String type, double hours, String note, {double? km, double? stamp}) => Activity(
+    id: 'demo-$type',
+    pupilId: 'demo',
+    activityDate: today,
+    type: type,
+    duration: hours,
+    description: note,
+    kilometers: km,
+    stamp: stamp,
+    createdAt: today,
+  );
+  return [
+    activity('meeting_pupils', 1.5, 'Visita a domicilio'),
+    activity('transfert', 0.5, 'Trasferta per la visita', km: 24),
+    activity('call', 0.25, 'Telefonata con il medico curante'),
+    activity('mail', 0.5, 'Lettera alla cassa malati', stamp: 1.2),
+  ];
 }

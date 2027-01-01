@@ -2,6 +2,13 @@
   "_info": "Novità mostrate nel banner di aggiornamento. Aggiungi in cima una release con id più alto a ogni rilascio in produzione: l'app mostra le release con id maggiore della propria.",
   "releases": [
     {
+      "id": 5,
+      "date": "2027-01-01",
+      "items": [
+        "Il tutorial ti porta nelle Statistiche e mostra i pulsanti per esportare in PDF e CSV"
+      ]
+    },
+    {
       "id": 4,
       "date": "2027-01-01",
       "items": [

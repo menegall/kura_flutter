@@ -40,10 +40,18 @@ void openStatsForPupil(String pupilId) {
   currentAppTab.value = AppTab.stats;
 }
 
+/// Attivo mentre il tutorial mostra la scheda Statistiche: la pagina presenta
+/// dati di esempio, così periodo e pulsanti di esportazione sono visibili
+/// anche a chi non ha ancora pupilli o attività.
+final ValueNotifier<bool> statsTourDemo = ValueNotifier(false);
+
 /// Chiavi degli elementi evidenziati dal tutorial guidato.
 class TourKeys {
   static final addPupil = GlobalKey(debugLabel: 'tour-add-pupil');
   static final addActivity = GlobalKey(debugLabel: 'tour-add-activity');
   static final statsTab = GlobalKey(debugLabel: 'tour-stats-tab');
+  static final statsPeriod = GlobalKey(debugLabel: 'tour-stats-period');
+  static final exportPdf = GlobalKey(debugLabel: 'tour-export-pdf');
+  static final exportCsv = GlobalKey(debugLabel: 'tour-export-csv');
   static final settingsTab = GlobalKey(debugLabel: 'tour-settings-tab');
 }
