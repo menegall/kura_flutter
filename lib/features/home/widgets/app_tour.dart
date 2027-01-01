@@ -33,8 +33,21 @@ final _steps = [
   _TourStep(
     TourKeys.statsTab,
     'Statistiche',
-    'Ore e totali in CHF per giorno, mese o anno. Da qui esporti il '
-        'rendiconto in PDF o i dati in CSV per Excel.',
+    'Scegli il pupillo e poi il periodo: un giorno, un mese, un anno o le '
+        'date «Dal» e «Al». Ore e totali in CHF si aggiornano da soli.',
+  ),
+  _TourStep(
+    TourKeys.statsTab,
+    'Esporta in PDF',
+    'In Statistiche scegli prima il periodo, poi premi «Esporta PDF»: '
+        'ottieni il rendiconto di quelle date, pronto da stampare o inviare.',
+  ),
+  _TourStep(
+    TourKeys.statsTab,
+    'Esporta in CSV',
+    'Il CSV è una tabella con una riga per ogni attività, da aprire in Excel '
+        'o Numbers per fare i tuoi calcoli. Anche qui scegli prima il '
+        'periodo, poi premi «Esporta CSV».',
   ),
   _TourStep(
     TourKeys.settingsTab,

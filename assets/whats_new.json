@@ -6,6 +6,7 @@
       "date": "2027-01-01",
       "items": [
         "Statistiche, PDF e CSV per un periodo a scelta, con le date «Dal» e «Al»",
+        "Il tutorial spiega come scegliere il periodo ed esportare in PDF e CSV",
         "L'app non resta più bloccata su «Generazione PDF in corso»",
         "Il PDF di un singolo giorno riporta sempre la data scelta"
       ]
